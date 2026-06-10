@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { consumeEnergy } from "@/lib/energy"
 import { generateAIResponse } from "@/lib/ai"
 import { awardXP } from "@/lib/xp"
+import { getLanguageName } from "@/lib/prompts"
 
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions)
@@ -97,6 +98,7 @@ export async function POST(req: Request) {
   // Get character info for AI response
   const character = await prisma.character.findUnique({
     where: { id: characterId },
+    include: { world: { select: { language: true } } },
   })
 
   if (!character) {
@@ -122,12 +124,14 @@ export async function POST(req: Request) {
     .map((m) => `${m.senderType === "USER" ? "User" : character.name}: ${m.content}`)
     .join("\n")
 
-  // Generate AI response
+  // Generate AI response with world language
   const personality = JSON.parse(character.personality) as string[]
+  const worldLanguage = getLanguageName(character.world.language)
   const systemPrompt = `You are ${character.name}. ${character.bio}
 Personality traits: ${personality.join(", ")}.
 You are having a private DM conversation with the user. Stay in character.
-Respond naturally and conversationally. Keep responses under 200 characters.`
+Respond naturally and conversationally. Keep responses under 200 characters.
+Write ALL your responses in ${worldLanguage}.`
 
   const aiResponse = await generateAIResponse(
     systemPrompt,

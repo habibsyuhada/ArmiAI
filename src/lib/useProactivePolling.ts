@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import { useEffect, useRef, useCallback, useState } from "react"
 
@@ -10,23 +10,23 @@ export interface ProactiveAction {
 
 interface UseProactivePollingOptions {
   worldId: string
-  intervalMs?: number // default 5 minutes = 300000
+  intervalMs?: number
   enabled?: boolean
   onActions?: (actions: ProactiveAction[]) => void
 }
 
 export function useProactivePolling({
   worldId,
-  intervalMs = 5 * 60 * 1000,
+  intervalMs = 60 * 1000, // 1 minute default
   enabled = true,
   onActions,
 }: UseProactivePollingOptions) {
   const [lastCheck, setLastCheck] = useState<Date | null>(null)
   const [isPolling, setIsPolling] = useState(false)
-  const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const [newContentCount, setNewContentCount] = useState(0)
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const onActionsRef = useRef(onActions)
 
-  // Keep callback ref updated
   useEffect(() => {
     onActionsRef.current = onActions
   }, [onActions])
@@ -41,13 +41,12 @@ export function useProactivePolling({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ worldId }),
       })
-
       if (res.ok) {
         const data = await res.json()
         setLastCheck(new Date())
-
-        if (data.actions && data.actions.length > 0 && onActionsRef.current) {
-          onActionsRef.current(data.actions)
+        if (data.actions && data.actions.length > 0) {
+          setNewContentCount((c) => c + data.actions.length)
+          onActionsRef.current?.(data.actions)
         }
       }
     } catch (err) {
@@ -60,27 +59,27 @@ export function useProactivePolling({
   useEffect(() => {
     if (!enabled || !worldId) return
 
-    // Initial check after 3 seconds (delay to not block initial load)
+    // First check after 5 seconds
     const initialTimer = setTimeout(() => {
       checkProactive()
-    }, 3000)
+    }, 5000)
 
-    // Set up polling interval
+    // Then every interval
     intervalRef.current = setInterval(() => {
       checkProactive()
     }, intervalMs)
 
     return () => {
       clearTimeout(initialTimer)
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current)
-      }
+      if (intervalRef.current) clearInterval(intervalRef.current)
     }
   }, [worldId, enabled, intervalMs, checkProactive])
 
   return {
     lastCheck,
     isPolling,
+    newContentCount,
+    clearNewContent: () => setNewContentCount(0),
     checkNow: checkProactive,
   }
 }

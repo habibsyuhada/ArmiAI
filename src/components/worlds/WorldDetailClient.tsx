@@ -1,11 +1,15 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Card } from "@/components/ui/Card"
 import { Button } from "@/components/ui/Button"
 import { Badge } from "@/components/ui/Badge"
 import { Avatar } from "@/components/ui/Avatar"
+import { Input } from "@/components/ui/Input"
+import { Textarea } from "@/components/ui/Textarea"
+import { Modal } from "@/components/ui/Modal"
 import { PageHeader } from "@/components/shared/PageHeader"
 
 interface Character {
@@ -36,6 +40,12 @@ interface WorldDetailClientProps {
 
 export function WorldDetailClient({ world }: WorldDetailClientProps) {
   const router = useRouter()
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [newChar, setNewChar] = useState({ name: "", bio: "", personality: "" })
+  const [characters, setCharacters] = useState(world.characters)
 
   function getPersonalityTraits(personality: string): string[] {
     try {
@@ -64,6 +74,73 @@ export function WorldDetailClient({ world }: WorldDetailClientProps) {
     router.push("/timeline")
   }
 
+  async function handleCreateCharacter() {
+    if (!newChar.name.trim() || !newChar.bio.trim() || !newChar.personality.trim()) return
+    setCreating(true)
+    setCreateError(null)
+
+    const traits = newChar.personality
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+
+    try {
+      const res = await fetch("/api/characters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newChar.name.trim(),
+          bio: newChar.bio.trim(),
+          personality: traits,
+          worldId: world.id,
+        }),
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        setCreateError(data.error || "Failed to create character.")
+        return
+      }
+
+      setCharacters((prev) => [...prev, { ...data, isFollower: false, relationshipLevel: 1 }])
+      setNewChar({ name: "", bio: "", personality: "" })
+      setShowCreateModal(false)
+    } catch {
+      setCreateError("Something went wrong. Try again.")
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function handleRandomGenerate() {
+    setGenerating(true)
+    setCreateError(null)
+
+    try {
+      const res = await fetch("/api/characters/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ worldId: world.id }),
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        setCreateError(data.error || "Failed to generate character.")
+        return
+      }
+
+      setNewChar({
+        name: data.name,
+        bio: data.bio,
+        personality: Array.isArray(data.personality) ? data.personality.join(", ") : data.personality,
+      })
+    } catch {
+      setCreateError("Failed to generate character. Try again.")
+    } finally {
+      setGenerating(false)
+    }
+  }
+
   return (
     <div className="max-w-2xl mx-auto">
       <PageHeader
@@ -71,10 +148,13 @@ export function WorldDetailClient({ world }: WorldDetailClientProps) {
         description={world.scenario}
         action={
           <div className="flex gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setShowCreateModal(true)}>
+              + New Character
+            </Button>
             {!world.isActive && (
               <Button size="sm" onClick={activateWorld}>Set Active</Button>
             )}
-            <Link href="/">
+            <Link href="/timeline">
               <Button variant="secondary" size="sm">Timeline</Button>
             </Link>
           </div>
@@ -117,7 +197,7 @@ export function WorldDetailClient({ world }: WorldDetailClientProps) {
 
       <h2 className="text-lg font-semibold mb-3 text-gray-100">Characters</h2>
       <div className="space-y-3">
-        {world.characters.map((char) => {
+        {characters.map((char) => {
           const traits = getPersonalityTraits(char.personality)
           return (
             <Card key={char.id} className="p-4">
@@ -150,10 +230,85 @@ export function WorldDetailClient({ world }: WorldDetailClientProps) {
             </Card>
           )
         })}
-        {world.characters.length === 0 && (
+        {characters.length === 0 && (
           <p className="text-center text-gray-500 py-8">No characters in this world yet.</p>
         )}
       </div>
+
+      {/* Create Character Modal */}
+      <Modal
+        open={showCreateModal}
+        onClose={() => { setShowCreateModal(false); setCreateError(null); }}
+        title="Create New Character"
+      >
+        <div className="space-y-4">
+          {createError && (
+            <div className="p-3 rounded-lg bg-drama/10 border border-drama/30 text-sm text-drama">
+              {createError}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleRandomGenerate}
+            disabled={generating}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-accent/30 bg-accent/10 text-accent-light text-sm font-medium hover:bg-accent/20 hover:border-accent/50 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {generating ? (
+              <>
+                <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Generating...
+              </>
+            ) : (
+              <>🎲 Random Generate</>
+            )}
+          </button>
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-glass" />
+            </div>
+            <div className="relative flex justify-center text-[10px]">
+              <span className="bg-dark-800/95 px-2 text-gray-500">or fill manually</span>
+            </div>
+          </div>
+          <Input
+            label="Name"
+            placeholder="Character name"
+            value={newChar.name}
+            onChange={(e) => setNewChar((p) => ({ ...p, name: e.target.value }))}
+          />
+          <Textarea
+            label="Bio"
+            placeholder="A short bio about this character..."
+            rows={3}
+            value={newChar.bio}
+            onChange={(e) => setNewChar((p) => ({ ...p, bio: e.target.value }))}
+          />
+          <Input
+            label="Personality Traits"
+            placeholder="e.g. sarcastic, loyal, funny (comma separated)"
+            value={newChar.personality}
+            onChange={(e) => setNewChar((p) => ({ ...p, personality: e.target.value }))}
+          />
+          <div className="flex gap-2 justify-end pt-2">
+            <Button
+              variant="secondary"
+              onClick={() => { setShowCreateModal(false); setCreateError(null); }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCreateCharacter}
+              loading={creating}
+              disabled={!newChar.name.trim() || !newChar.bio.trim() || !newChar.personality.trim()}
+            >
+              Create Character
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
