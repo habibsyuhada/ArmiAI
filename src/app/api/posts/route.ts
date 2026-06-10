@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { triggerAIReactions } from "@/lib/ai-triggers"
 import { postSchema } from "@/lib/validations"
+import { consumeEnergy } from "@/lib/energy"
+import { awardXP } from "@/lib/xp"
 
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions)
@@ -67,12 +69,23 @@ export async function POST(req: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
+  // Verify user exists in database
+  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
+  if (!user) {
+    return NextResponse.json({ error: "User not found. Please log in again." }, { status: 401 })
+  }
+
   const body = await req.json()
   const parsed = postSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
   const { content, worldId } = parsed.data
+
+  const energyResult = await consumeEnergy(session.user.id, "post")
+  if (!energyResult.success) {
+    return NextResponse.json({ error: energyResult.error, energy: energyResult.energy }, { status: 400 })
+  }
 
   const post = await prisma.post.create({
     data: {
@@ -88,6 +101,8 @@ export async function POST(req: Request) {
 
   triggerAIReactions(post.id, worldId)
 
+  const xpResult = await awardXP(session.user.id, "post")
+
   return NextResponse.json({
     id: post.id,
     content: post.content,
@@ -99,5 +114,7 @@ export async function POST(req: Request) {
     likes: post.likes,
     parentId: post.parentId,
     createdAt: post.createdAt.toISOString(),
+    energy: energyResult.energy,
+    xp: xpResult,
   })
 }

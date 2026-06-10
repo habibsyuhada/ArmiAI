@@ -8,16 +8,22 @@ generator client {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  password      String
-  name          String
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  persona       Persona?
-  worlds        World[]
-  posts         Post[]
-  interactions  Interaction[]
+  id              String    @id @default(cuid())
+  email           String    @unique
+  password        String
+  name            String
+  energy          Int       @default(20)
+  lastEnergyReset DateTime  @default(now())
+  xp              Int       @default(0)
+  level           Int       @default(1)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  persona         Persona?
+  worlds          World[]
+  posts           Post[]
+  interactions    Interaction[]
+  messages        Message[]
+  achievements    UserAchievement[]
 }
 
 model Persona {
@@ -43,6 +49,7 @@ model World {
   characters  Character[]
   posts       Post[]
   events      Event[]
+  messages    Message[]
   createdAt   DateTime    @default(now())
   @@unique([userId, title])
 }
@@ -58,9 +65,11 @@ model Character {
   isFollower        Boolean       @default(false)
   relationshipLevel Int           @default(1)
   lastActiveAt      DateTime?
+  lastProactiveAt   DateTime?
   createdAt         DateTime      @default(now())
   posts             Post[]
   interactions      Interaction[]
+  messages          Message[]
 }
 
 model Post {
@@ -103,4 +112,37 @@ model Event {
   world       World    @relation(fields: [worldId], references: [id])
   resolved    Boolean  @default(false)
   createdAt   DateTime @default(now())
+}
+
+model Message {
+  id          String    @id @default(cuid())
+  content     String
+  senderType  String
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id])
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id])
+  worldId     String
+  world       World     @relation(fields: [worldId], references: [id])
+  createdAt   DateTime  @default(now())
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  icon        String
+  condition   String
+  createdAt   DateTime @default(now())
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  unlockedAt    DateTime    @default(now())
+  @@unique([userId, achievementId])
 }

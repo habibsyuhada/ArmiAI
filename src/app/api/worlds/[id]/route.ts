@@ -33,9 +33,27 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  await prisma.world.deleteMany({
+  // Verify world belongs to user
+  const world = await prisma.world.findFirst({
     where: { id: params.id, userId: session.user.id },
   })
+  if (!world) return NextResponse.json({ error: "Not found" }, { status: 404 })
+
+  // Delete all related records in correct order (children first)
+  await prisma.$transaction([
+    // Delete messages related to this world
+    prisma.message.deleteMany({ where: { worldId: params.id } }),
+    // Delete interactions on posts in this world
+    prisma.interaction.deleteMany({ where: { post: { worldId: params.id } } }),
+    // Delete posts in this world
+    prisma.post.deleteMany({ where: { worldId: params.id } }),
+    // Delete events in this world
+    prisma.event.deleteMany({ where: { worldId: params.id } }),
+    // Delete characters in this world
+    prisma.character.deleteMany({ where: { worldId: params.id } }),
+    // Finally delete the world itself
+    prisma.world.deleteMany({ where: { id: params.id, userId: session.user.id } }),
+  ])
 
   return NextResponse.json({ success: true })
 }

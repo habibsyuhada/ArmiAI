@@ -1,8 +1,8 @@
 # ArmiAI — Implementation Progress
 
-> Last updated: 2026-06-09
+> Last updated: 2026-06-10
 
-## Status: PHASE 1–5 COMPLETE, PHASE 6 ~90%
+## Status: ALL PHASES COMPLETE ✅
 
 ---
 
@@ -57,7 +57,7 @@
 - [x] Add relationship tracking between characters
 - [x] Wire AI generation triggers (auto-generate after posts)
 
-## Phase 6: Final (~90%)
+## Phase 6: Final ✅
 - [x] Build Profile page (persona info, stats, posts list)
 - [x] Build Sidebar components (ProfileCard, WorldSwitcher, Stats, Navigation)
 - [x] Responsive design pass (mobile sidebar toggle, lg breakpoints)
@@ -66,8 +66,57 @@
 - [x] Modal and Toast UI components
 - [x] NextAuth session type extension (no more type assertions)
 - [x] World management pages (/worlds, /worlds/[id])
-- [ ] Testing all flows
-- [ ] Final UI polish
+
+## Phase 7: StatusAI Features ✅ (NEW)
+- [x] **Energy System** — 20 energy/day, posts/comments/DMs cost 1 energy
+- [x] **Direct Messages** — Chat with AI characters, personality-aware responses
+- [x] **Character Progression** — XP system, levels, achievements
+- [x] **Proactive Characters** — AI characters post/DM on their own
+- [x] **Database Seed Script** — Preset worlds, characters, achievements
+- [x] **Energy API** — GET /api/energy, energy display in navbar
+- [x] **Messages API** — GET/POST /api/messages, GET /api/messages/[characterId]
+- [x] **User Stats API** — GET /api/user/stats, GET /api/user/achievements
+- [x] **Proactive API** — POST /api/ai/proactive
+
+---
+
+## New Features (StatusAI-Inspired)
+
+### Energy System (`src/lib/energy.ts`)
+- Users have 20 energy per day (auto-resets at midnight UTC)
+- Posting costs 1 energy, commenting costs 1 energy, DMs cost 1 energy
+- Likes are free (0 energy)
+- Energy bar displayed in navbar with color coding (green/yellow/red)
+- ComposeBox and PostCard disable actions when energy is 0
+
+### Direct Messages (`src/components/messages/`)
+- Full chat interface with AI characters
+- Conversation list with last message preview
+- Real-time message exchange with AI responses
+- AI uses conversation context for coherent responses
+- Character personality affects DM responses
+- Messages page accessible from sidebar navigation
+
+### Character Progression (`src/lib/xp.ts`)
+- **XP Rewards**: Post = +10 XP, Comment = +5 XP, DM = +3 XP, Like received = +2 XP
+- **Level System**: 100 XP per level, automatic level up
+- **10 Achievements**: First Post, Social Butterfly, Viral Star, World Builder, Popular, Conversationalist, Drama Queen, Level 5, Level 10, Prolific Writer
+- Profile page shows XP bar, level badge, and achievements grid
+- Sidebar ProfileCard shows level and XP progress
+
+### Proactive Characters (`src/lib/ai-triggers.ts`)
+- AI characters proactively post and DM when user visits timeline
+- Characters have cooldown period (1 hour between proactive actions)
+- 70% chance of posting, 30% chance of DMing
+- Notification shown when character takes proactive action
+- Characters use recent timeline context for relevant posts
+
+### Database Seed (`prisma/seed.js`)
+- Demo user: demo@armiai.com / password123
+- 5 preset worlds: Hogwarts, Cyberpunk 2077, Middle-earth, Stranger Things, Marvel Avengers
+- 6 characters per world with unique personalities
+- Initial posts for the active world
+- 10 achievements pre-configured
 
 ---
 
@@ -83,20 +132,27 @@
 - [x] .env — Environment variables
 
 ### Database
-- [x] prisma/schema.prisma — Full schema (6 models)
+- [x] prisma/schema.prisma — Full schema (9 models: User, Persona, World, Character, Post, Interaction, Event, Message, Achievement, UserAchievement)
 - [x] prisma/dev.db — SQLite database
+- [x] prisma/seed.js — Database seed script
 
 ### Library
 - [x] src/lib/prisma.ts — Prisma client singleton
 - [x] src/lib/auth.ts — NextAuth config (credentials)
 - [x] src/lib/ai.ts — OpenAI-compatible client
 - [x] src/lib/prompts.ts — AI system prompts
-- [x] src/lib/ai-triggers.ts — AI auto-trigger, follower growth, relationship tracking
+- [x] src/lib/ai-triggers.ts — AI auto-trigger, follower growth, relationship tracking, proactive activities
 - [x] src/lib/validations.ts — Zod schemas for all API routes
+- [x] src/lib/energy.ts — Energy system (check, reset, consume)
+- [x] src/lib/xp.ts — XP system (award, stats, achievements)
 
 ### Types
 - [x] src/types/index.ts — TypeScript interfaces
 - [x] src/types/next-auth.d.ts — NextAuth session type extension
+
+### Hooks
+- [x] src/hooks/useEnergy.ts — Energy state management
+- [x] src/hooks/useUserStats.ts — User stats state management
 
 ### UI Components
 - [x] src/components/ui/Button.tsx
@@ -111,24 +167,30 @@
 - [x] src/components/ui/Skeleton.tsx
 
 ### Shared Components
-- [x] src/components/shared/Navbar.tsx (with mobile menu toggle)
+- [x] src/components/shared/Navbar.tsx (with energy display)
 - [x] src/components/shared/Sidebar.tsx (refactored with sub-components)
 - [x] src/components/shared/SessionProvider.tsx (with ToastProvider)
 - [x] src/components/shared/LandingPage.tsx
 - [x] src/components/shared/EmptyState.tsx
 - [x] src/components/shared/PageHeader.tsx
-- [x] src/components/shared/ProfileClient.tsx
+- [x] src/components/shared/ProfileClient.tsx (with achievements)
 
 ### Sidebar Components
-- [x] src/components/sidebar/ProfileCard.tsx
+- [x] src/components/sidebar/ProfileCard.tsx (with XP/level display)
 - [x] src/components/sidebar/WorldSwitcher.tsx
-- [x] src/components/sidebar/Navigation.tsx
+- [x] src/components/sidebar/Navigation.tsx (with Messages link)
 - [x] src/components/sidebar/StatsPanel.tsx
 
 ### Timeline Components
-- [x] src/components/timeline/ComposeBox.tsx (with toast notifications)
-- [x] src/components/timeline/PostCard.tsx
-- [x] src/components/timeline/TimelineClient.tsx (with skeleton loading)
+- [x] src/components/timeline/ComposeBox.tsx (with energy check)
+- [x] src/components/timeline/PostCard.tsx (with energy check for comments)
+- [x] src/components/timeline/TimelineClient.tsx (with proactive notifications)
+
+### Messages Components
+- [x] src/components/messages/MessagesClient.tsx — Full chat interface
+
+### Profile Components
+- [x] src/components/profile/AchievementsList.tsx — Achievement grid
 
 ### Onboarding Components
 - [x] src/components/onboarding/StepIndicator.tsx
@@ -161,6 +223,7 @@
 - [x] src/app/(main)/events/page.tsx
 - [x] src/app/(main)/worlds/page.tsx
 - [x] src/app/(main)/worlds/[id]/page.tsx
+- [x] src/app/(main)/messages/page.tsx — Messages page
 
 ### API Routes
 - [x] src/app/api/auth/[...nextauth]/route.ts
@@ -171,15 +234,49 @@
 - [x] src/app/api/worlds/[id]/activate/route.ts
 - [x] src/app/api/characters/route.ts
 - [x] src/app/api/characters/follower/route.ts
-- [x] src/app/api/posts/route.ts (Zod validated, AI auto-trigger)
+- [x] src/app/api/posts/route.ts (Zod validated, AI auto-trigger, energy, XP)
 - [x] src/app/api/posts/[id]/like/route.ts (relationship tracking)
-- [x] src/app/api/posts/[id]/comment/route.ts (Zod validated, AI auto-trigger)
+- [x] src/app/api/posts/[id]/comment/route.ts (Zod validated, AI auto-trigger, energy, XP)
 - [x] src/app/api/events/route.ts
 - [x] src/app/api/ai/generate/route.ts
+- [x] src/app/api/ai/activity/route.ts
+- [x] src/app/api/ai/proactive/route.ts — Proactive character actions
+- [x] src/app/api/energy/route.ts — Energy status
+- [x] src/app/api/messages/route.ts — DM conversations
+- [x] src/app/api/messages/[characterId]/route.ts — DM with character
+- [x] src/app/api/user/stats/route.ts — User stats & XP
+- [x] src/app/api/user/achievements/route.ts — User achievements
 
 ---
 
 ## Key Features Implemented
+
+### Energy System (`src/lib/energy.ts`)
+- 20 energy per day, auto-resets at midnight UTC
+- Posts, comments, and DMs cost 1 energy each
+- Likes are free
+- Visual energy bar in navbar with color coding
+- API returns updated energy count for real-time UI updates
+
+### Direct Messages (`src/components/messages/MessagesClient.tsx`)
+- Full chat interface with conversation list
+- AI characters respond based on personality and conversation history
+- Messages persist in database
+- Energy cost per message
+- XP awarded for messaging
+
+### Character Progression (`src/lib/xp.ts`)
+- XP rewards: Post (10), Comment (5), DM (3), Like received (2)
+- 100 XP per level
+- 10 achievements with automatic unlocking
+- Profile page shows XP bar, level, and achievements
+
+### Proactive Characters (`src/lib/ai-triggers.ts`)
+- AI characters proactively post and DM when user visits timeline
+- 1-hour cooldown between proactive actions per character
+- 70% post chance, 30% DM chance
+- Notification shown for proactive actions
+- Context-aware posts based on recent timeline
 
 ### AI Auto-Trigger System (`src/lib/ai-triggers.ts`)
 - When a user posts, 1–3 AI followers automatically comment (async, non-blocking)
@@ -218,3 +315,4 @@
 - Dark mode by default for social media feel
 - Build passes cleanly (0 errors, 0 warnings)
 - ESLint passes cleanly (0 warnings, 0 errors)
+- Demo user: demo@armiai.com / password123

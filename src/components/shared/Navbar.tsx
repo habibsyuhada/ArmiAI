@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useSession, signOut } from "next-auth/react"
 import { Button } from "@/components/ui/Button"
 import { Avatar } from "@/components/ui/Avatar"
+import { useEnergy } from "@/hooks/useEnergy"
 
 interface NavbarProps {
   onMenuToggle?: () => void
@@ -11,6 +12,7 @@ interface NavbarProps {
 
 export function Navbar({ onMenuToggle }: NavbarProps) {
   const { data: session } = useSession()
+  const { energy, maxEnergy } = useEnergy()
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass border-b border-glass">
@@ -31,7 +33,20 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
           </Link>
         </div>
         {session?.user ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-800/60 border border-glass">
+              <span className="text-xs">⚡</span>
+              <div className="w-16 h-1.5 bg-dark-700 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${(energy / maxEnergy) * 100}%`,
+                    backgroundColor: energy > 10 ? '#22c55e' : energy > 5 ? '#eab308' : '#ef4444',
+                  }}
+                />
+              </div>
+              <span className="text-xs font-medium text-gray-300">{energy}/{maxEnergy}</span>
+            </div>
             <button className="p-2.5 text-gray-400 hover:text-gray-200 transition-colors rounded-xl hover:bg-dark-700/50">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />

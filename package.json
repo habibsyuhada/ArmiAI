@@ -18,6 +18,9 @@
     "openai": "^4.29.0",
     "zod": "^3.23.0"
   },
+  "prisma": {
+    "seed": "node prisma/seed.js"
+  },
   "devDependencies": {
     "typescript": "^5.4.5",
     "@types/node": "^20.14.0",

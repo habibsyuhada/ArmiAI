@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button"
 import { Badge } from "@/components/ui/Badge"
 import { PostData } from "@/types"
 import { formatRelativeTime } from "@/lib/utils"
+import { useEnergy } from "@/hooks/useEnergy"
+import { useToast } from "@/components/ui/Toast"
 
 interface PostCardProps {
   post: PostData
@@ -19,6 +21,8 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
   const [commentText, setCommentText] = useState("")
   const [comments, setComments] = useState<PostData[]>([])
   const [loadingComments, setLoadingComments] = useState(false)
+  const { energy, updateEnergy } = useEnergy()
+  const { addToast } = useToast()
 
   async function handleLike() {
     await fetch(`/api/posts/${post.id}/like`, { method: "POST" })
@@ -27,12 +31,30 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
 
   async function handleComment() {
     if (!commentText.trim()) return
+    if (energy <= 0) {
+      addToast("No energy left! Wait until tomorrow for a refill.", "error")
+      return
+    }
+
     const res = await fetch(`/api/posts/${post.id}/comment`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: commentText.trim() }),
     })
+
+    if (!res.ok) {
+      const data = await res.json()
+      if (data.energy !== undefined) {
+        updateEnergy(data.energy)
+      }
+      addToast(data.error || "Failed to comment", "error")
+      return
+    }
+
     const data = await res.json()
+    if (data.energy !== undefined) {
+      updateEnergy(data.energy)
+    }
     setComments((prev) => [...prev, { ...data, authorType: "USER", authorAvatar: null, worldId: post.worldId, likes: 0, parentId: post.id } as PostData])
     setCommentText("")
   }
@@ -129,11 +151,12 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Write a comment... (Ctrl+Enter to send)"
-              className="flex-1 bg-dark-800/60 border border-glass rounded-lg px-3 py-2 text-xs text-gray-100 placeholder-gray-500/70 focus:outline-none focus:ring-1 focus:ring-accent/40 focus:border-accent/30 transition-all duration-200"
+              placeholder={energy > 0 ? "Write a comment... (Ctrl+Enter to send)" : "No energy left!"}
+              disabled={energy <= 0}
+              className="flex-1 bg-dark-800/60 border border-glass rounded-lg px-3 py-2 text-xs text-gray-100 placeholder-gray-500/70 focus:outline-none focus:ring-1 focus:ring-accent/40 focus:border-accent/30 transition-all duration-200 disabled:opacity-50"
               maxLength={150}
             />
-            <Button onClick={handleComment} disabled={!commentText.trim()} size="sm">
+            <Button onClick={handleComment} disabled={!commentText.trim() || energy <= 0} size="sm">
               Send
             </Button>
           </div>

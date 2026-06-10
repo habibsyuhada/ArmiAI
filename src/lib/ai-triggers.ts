@@ -335,3 +335,142 @@ async function maybeTriggerEvent(worldId: string) {
     // Failed to parse event, skip
   }
 }
+
+export async function generateProactiveActivity(worldId: string, userId: string) {
+  try {
+    const world = await prisma.world.findUnique({
+      where: { id: worldId },
+      include: { characters: { where: { isFollower: true } } },
+    })
+    if (!world || world.characters.length === 0) return { actions: [] }
+
+    const actions: { type: string; characterName: string; content: string }[] = []
+
+    // Check which characters haven't been active recently
+    const now = new Date()
+    const candidates = world.characters.filter((char) => {
+      if (!char.lastProactiveAt) return true
+      const hoursSince = (now.getTime() - char.lastProactiveAt.getTime()) / 1000 / 60 / 60
+      return hoursSince > 1 // At least 1 hour between proactive actions
+    })
+
+    if (candidates.length === 0) return { actions: [] }
+
+    // Randomly select 1-2 characters for proactive actions
+    const selected = candidates
+      .sort(() => Math.random() - 0.5)
+      .slice(0, Math.min(2, candidates.length))
+
+    for (const char of selected) {
+      const personality = getPersonalityString(char.personality)
+      const actionType = Math.random() > 0.7 ? "dm" : "post"
+
+      if (actionType === "post") {
+        // Generate a proactive post
+        const recentPosts = await prisma.post.findMany({
+          where: { worldId },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          include: { user: { select: { name: true } }, character: { select: { name: true } } },
+        })
+
+        const recentContext = recentPosts
+          .map((p) => {
+            const author = p.authorType === "USER" ? p.user?.name : p.character?.name
+            return `${author}: "${p.content}"`
+          })
+          .join("\n")
+
+        const prompt = `You are ${char.name}. ${char.bio}
+Personality: ${personality}
+World: ${world.title} — ${world.scenario}
+
+Recent posts in the timeline:
+${recentContext}
+
+Generate a social media post that ${char.name} would make. It should be:
+- In character based on their personality
+- Related to the world/scenario
+- Natural and engaging
+- Under 200 characters
+
+Output ONLY the post text, nothing else.`
+
+        const content = await generateAIResponse(
+          "You are an AI generating social media posts. Output only the post text.",
+          prompt
+        )
+
+        if (content) {
+          await prisma.post.create({
+            data: {
+              content,
+              authorType: "AI",
+              characterId: char.id,
+              worldId,
+            },
+          })
+
+          actions.push({ type: "post", characterName: char.name, content })
+        }
+      } else {
+        // Generate a proactive DM
+        const persona = await prisma.persona.findUnique({ where: { userId } })
+        if (!persona) continue
+
+        const recentMessages = await prisma.message.findMany({
+          where: { characterId: char.id, worldId },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        })
+
+        const conversationContext = recentMessages
+          .reverse()
+          .map((m) => `${m.senderType === "USER" ? persona.name : char.name}: ${m.content}`)
+          .join("\n")
+
+        const prompt = `You are ${char.name}. ${char.bio}
+Personality: ${personality}
+You are sending a DM to ${persona.name}.
+
+${conversationContext ? `Previous conversation:\n${conversationContext}\n\n` : ""}
+Generate a message that ${char.name} would send to ${persona.name}. It should be:
+- In character
+- Natural and conversational
+- Something that would start or continue a conversation
+- Under 150 characters
+
+Output ONLY the message text, nothing else.`
+
+        const content = await generateAIResponse(
+          "You are an AI generating DM messages. Output only the message text.",
+          prompt
+        )
+
+        if (content) {
+          await prisma.message.create({
+            data: {
+              content,
+              senderType: "AI",
+              characterId: char.id,
+              worldId,
+            },
+          })
+
+          actions.push({ type: "dm", characterName: char.name, content })
+        }
+      }
+
+      // Update last proactive time
+      await prisma.character.update({
+        where: { id: char.id },
+        data: { lastProactiveAt: new Date() },
+      })
+    }
+
+    return { actions }
+  } catch (err) {
+    console.error("Proactive activity error:", err)
+    return { actions: [] }
+  }
+}

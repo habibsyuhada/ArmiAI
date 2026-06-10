@@ -17,9 +17,11 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
   const [posts, setPosts] = useState<PostData[]>([])
   const [loading, setLoading] = useState(true)
   const [npcLoading, setNpcLoading] = useState(false)
+  const [proactiveNotification, setProactiveNotification] = useState<string | null>(null)
   const cursorRef = useRef<string | null>(null)
   const [hasMore, setHasMore] = useState(true)
   const activityTriggered = useRef(false)
+  const proactiveTriggered = useRef(false)
 
   const loadPosts = useCallback(async (reset = false) => {
     if (!reset && loading) return
@@ -66,6 +68,38 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
       .finally(() => setNpcLoading(false))
   }, [worldId, loadPosts])
 
+  // Trigger proactive activities (characters posting/DMing on their own)
+  useEffect(() => {
+    if (proactiveTriggered.current) return
+    proactiveTriggered.current = true
+
+    // Delay proactive actions slightly to not block initial load
+    const timer = setTimeout(() => {
+      fetch("/api/ai/proactive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ worldId }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.actions && data.actions.length > 0) {
+            // Show notification for proactive actions
+            const action = data.actions[0]
+            if (action.type === "dm") {
+              setProactiveNotification(`${action.characterName} sent you a message!`)
+            } else {
+              setProactiveNotification(`${action.characterName} posted something new!`)
+            }
+            setTimeout(() => setProactiveNotification(null), 5000)
+            setTimeout(() => loadPosts(true), 1000)
+          }
+        })
+        .catch(() => {})
+    }, 3000)
+
+    return () => clearTimeout(timer)
+  }, [worldId, loadPosts])
+
   const loadMore = useCallback(() => {
     if (!loading && hasMore) {
       loadPosts(false)
@@ -98,6 +132,18 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
 
   return (
     <div className="px-4 py-3">
+      {/* Proactive notification */}
+      {proactiveNotification && (
+        <div className="fixed top-20 right-4 z-50 animate-slideIn">
+          <div className="bg-accent/20 border border-accent/30 backdrop-blur-xl rounded-xl px-4 py-3 shadow-glow">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">💬</span>
+              <p className="text-sm text-gray-100">{proactiveNotification}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="sticky top-0 z-10 bg-dark-950/80 backdrop-blur-heavy border-b border-glass -mx-4 px-4 py-3 mb-4">
         <div className="flex items-center justify-between">

@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { triggerAICommentReactions } from "@/lib/ai-triggers"
 import { commentSchema } from "@/lib/validations"
+import { consumeEnergy } from "@/lib/energy"
+import { awardXP } from "@/lib/xp"
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   const comments = await prisma.post.findMany({
@@ -45,6 +47,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const post = await prisma.post.findUnique({ where: { id: params.id } })
   if (!post) return NextResponse.json({ error: "Post not found" }, { status: 404 })
 
+  const energyResult = await consumeEnergy(session.user.id, "comment")
+  if (!energyResult.success) {
+    return NextResponse.json({ error: energyResult.error, energy: energyResult.energy }, { status: 400 })
+  }
+
   const comment = await prisma.post.create({
     data: {
       content,
@@ -60,6 +67,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   triggerAICommentReactions(comment.id, post.worldId)
 
+  const xpResult = await awardXP(session.user.id, "comment")
+
   return NextResponse.json({
     id: comment.id,
     content: comment.content,
@@ -68,5 +77,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     authorAvatar: null,
     worldId: comment.worldId,
     createdAt: comment.createdAt.toISOString(),
+    energy: energyResult.energy,
+    xp: xpResult,
   })
 }

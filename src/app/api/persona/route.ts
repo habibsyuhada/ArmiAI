@@ -19,6 +19,12 @@ export async function POST(req: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
+  // Verify user exists in database
+  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
+  if (!user) {
+    return NextResponse.json({ error: "User not found. Please log in again." }, { status: 401 })
+  }
+
   const body = await req.json()
   const parsed = personaSchema.safeParse(body)
   if (!parsed.success) {
