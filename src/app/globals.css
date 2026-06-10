@@ -1,0 +1,135 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-dark-950 text-gray-100 antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 92, 246, 0.2) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(139, 92, 246, 0.2);
+    border-radius: 3px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(139, 92, 246, 0.35);
+  }
+
+  ::selection {
+    background-color: rgba(139, 92, 246, 0.3);
+    color: #f3f4f6;
+  }
+}
+
+@layer components {
+  /* Glass morphism variants */
+  .glass {
+    @apply bg-dark-800/60 backdrop-blur-xl border border-glass shadow-inner-glow;
+  }
+
+  .glass-hover {
+    @apply hover:bg-dark-700/60 hover:border-glass-hover transition-all duration-300;
+  }
+
+  .glass-card {
+    @apply bg-gradient-to-br from-dark-800/80 to-dark-900/60 backdrop-blur-xl border border-glass shadow-inner-glow;
+  }
+
+  .glass-card-hover {
+    @apply hover:from-dark-700/70 hover:to-dark-800/60 hover:border-glass-hover hover:shadow-glow-sm transition-all duration-300;
+  }
+
+  /* Accent glow effects */
+  .glow-accent {
+    @apply shadow-glow hover:shadow-glow-lg transition-shadow duration-300;
+  }
+
+  .glow-border {
+    @apply border border-accent/20 hover:border-accent/40 transition-colors duration-300;
+  }
+
+  /* Gradient text */
+  .text-gradient {
+    @apply bg-gradient-to-r from-accent via-neon-purple to-neon-blue bg-clip-text text-transparent;
+  }
+
+  .text-gradient-hover {
+    @apply hover:from-accent-light hover:via-neon-purple hover:to-neon-blue transition-all duration-300;
+  }
+
+  /* Gradient backgrounds - using actual CSS instead of @apply to avoid circular dependency */
+  .bg-accent-gradient {
+    background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 50%, #3b82f6 100%);
+  }
+
+  .bg-accent-gradient-hover:hover {
+    background: linear-gradient(135deg, #a78bfa 0%, #818cf8 50%, #60a5fa 100%);
+  }
+
+  /* Interactive states */
+  .interactive {
+    @apply transition-all duration-200 ease-out;
+  }
+
+  .interactive-hover {
+    @apply hover:bg-dark-700/40 hover:scale-[1.01] active:scale-[0.99];
+  }
+
+  /* Focus ring styles */
+  .focus-ring {
+    @apply focus:outline-none focus:ring-2 focus:ring-accent/50 focus:ring-offset-2 focus:ring-offset-dark-950;
+  }
+
+  /* Status indicators */
+  .status-online {
+    @apply w-2 h-2 rounded-full bg-viral animate-pulse;
+  }
+
+  .status-drama {
+    @apply w-2 h-2 rounded-full bg-drama animate-pulse;
+  }
+
+  /* Divider with gradient */
+  .divider-gradient {
+    @apply h-px bg-gradient-to-r from-transparent via-dark-500 to-transparent;
+  }
+}
+
+@layer utilities {
+  /* Text shadows for depth */
+  .text-shadow-sm {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+
+  .text-shadow {
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  }
+
+  .text-shadow-lg {
+    text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Backdrop filters */
+  .backdrop-blur-glass {
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+
+  .backdrop-blur-heavy {
+    backdrop-filter: blur(40px) saturate(200%);
+  }
+}
