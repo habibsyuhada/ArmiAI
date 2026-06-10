@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
-  const { title, scenario, fandom, description } = parsed.data
+  const { title, scenario, fandom, description, language } = parsed.data
 
   const world = await prisma.world.create({
     data: {
@@ -40,6 +40,7 @@ export async function POST(req: Request) {
       scenario,
       fandom: fandom || null,
       description,
+      language: language || "en",
       userId: session.user.id,
     },
   })

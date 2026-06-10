@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { ComposeBox } from "./ComposeBox"
@@ -7,6 +7,7 @@ import { PostSkeleton } from "@/components/ui/Skeleton"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { PostData } from "@/types"
 import { useInfiniteScroll } from "@/lib/hooks"
+import { useProactivePolling, ProactiveAction } from "@/lib/useProactivePolling"
 
 interface TimelineClientProps {
   worldId: string
@@ -21,32 +22,50 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
   const cursorRef = useRef<string | null>(null)
   const [hasMore, setHasMore] = useState(true)
   const activityTriggered = useRef(false)
-  const proactiveTriggered = useRef(false)
-
-  const loadPosts = useCallback(async (reset = false) => {
-    if (!reset && loading) return
-
-    const params = new URLSearchParams({ worldId, limit: "20" })
-    if (!reset && cursorRef.current) params.set("cursor", cursorRef.current)
-
-    if (!reset) setLoading(true)
-
-    const res = await fetch(`/api/posts?${params}`)
-    const data = await res.json()
-
-    if (reset) {
-      setPosts(data.posts)
-    } else {
-      setPosts((prev) => [...prev, ...data.posts])
-    }
-    cursorRef.current = data.nextCursor
-    setHasMore(data.nextCursor !== null)
-    setLoading(false)
-  }, [worldId, loading])
+  const loadingRef = useRef(false)
+  const worldIdRef = useRef(worldId)
 
   useEffect(() => {
+    worldIdRef.current = worldId
+  }, [worldId])
+
+  const loadPosts = useCallback(async (reset = false) => {
+    if (loadingRef.current && !reset) return
+    loadingRef.current = true
+    setLoading(true)
+
+    try {
+      const params = new URLSearchParams({ worldId: worldIdRef.current, limit: "20" })
+      if (!reset && cursorRef.current) params.set("cursor", cursorRef.current)
+
+      const res = await fetch('/api/posts?' + params.toString())
+      const data = await res.json()
+
+      if (reset) {
+        setPosts(data.posts)
+      } else {
+        setPosts((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id))
+          const newPosts = data.posts.filter((p: PostData) => !existingIds.has(p.id))
+          return [...prev, ...newPosts]
+        })
+      }
+      cursorRef.current = data.nextCursor
+      setHasMore(data.nextCursor !== null)
+    } catch (err) {
+      console.error("Failed to load posts:", err)
+    } finally {
+      loadingRef.current = false
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    cursorRef.current = null
+    setHasMore(true)
+    setPosts([])
     loadPosts(true)
-  }, [loadPosts])
+  }, [worldId, loadPosts])
 
   useEffect(() => {
     if (activityTriggered.current) return
@@ -68,43 +87,26 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
       .finally(() => setNpcLoading(false))
   }, [worldId, loadPosts])
 
-  // Trigger proactive activities (characters posting/DMing on their own)
-  useEffect(() => {
-    if (proactiveTriggered.current) return
-    proactiveTriggered.current = true
-
-    // Delay proactive actions slightly to not block initial load
-    const timer = setTimeout(() => {
-      fetch("/api/ai/proactive", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ worldId }),
-      })
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.actions && data.actions.length > 0) {
-            // Show notification for proactive actions
-            const action = data.actions[0]
-            if (action.type === "dm") {
-              setProactiveNotification(`${action.characterName} sent you a message!`)
-            } else {
-              setProactiveNotification(`${action.characterName} posted something new!`)
-            }
-            setTimeout(() => setProactiveNotification(null), 5000)
-            setTimeout(() => loadPosts(true), 1000)
-          }
-        })
-        .catch(() => {})
-    }, 3000)
-
-    return () => clearTimeout(timer)
-  }, [worldId, loadPosts])
+  const { isPolling } = useProactivePolling({
+    worldId,
+    intervalMs: 5 * 60 * 1000,
+    onActions: useCallback((actions: ProactiveAction[]) => {
+      const action = actions[0]
+      if (action.type === "dm") {
+        setProactiveNotification(action.characterName + " sent you a message!")
+      } else {
+        setProactiveNotification(action.characterName + " posted something new!")
+      }
+      setTimeout(() => setProactiveNotification(null), 5000)
+      setTimeout(() => loadPosts(true), 1000)
+    }, [loadPosts]),
+  })
 
   const loadMore = useCallback(() => {
-    if (!loading && hasMore) {
+    if (!loadingRef.current && hasMore) {
       loadPosts(false)
     }
-  }, [loading, hasMore, loadPosts])
+  }, [hasMore, loadPosts])
 
   const { sentinelRef } = useInfiniteScroll({
     loading,
@@ -113,7 +115,8 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
   })
 
   function handlePostCreated() {
-    setTimeout(() => loadPosts(true), 1500)
+    setTimeout(() => loadPosts(true), 2000)
+    setTimeout(() => loadPosts(true), 5000)
   }
 
   function handleLike(postId: string) {
@@ -127,12 +130,12 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
   }
 
   function handleComment(_postId: string, _content: string) {
-    setTimeout(() => loadPosts(true), 1000)
+    setTimeout(() => loadPosts(true), 2000)
+    setTimeout(() => loadPosts(true), 5000)
   }
 
   return (
     <div className="px-4 py-3">
-      {/* Proactive notification */}
       {proactiveNotification && (
         <div className="fixed top-20 right-4 z-50 animate-slideIn">
           <div className="bg-accent/20 border border-accent/30 backdrop-blur-xl rounded-xl px-4 py-3 shadow-glow">
@@ -144,20 +147,19 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
         </div>
       )}
 
-      {/* Header */}
       <div className="sticky top-0 z-10 bg-dark-950/80 backdrop-blur-heavy border-b border-glass -mx-4 px-4 py-3 mb-4">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold text-gray-100">{worldTitle}</h1>
             <p className="text-xs text-gray-500">Timeline</p>
           </div>
-          {npcLoading && (
+          {(npcLoading || isPolling) && (
             <span className="text-xs text-gray-400 flex items-center gap-2 bg-dark-800/60 px-3 py-2 rounded-full border border-glass backdrop-blur-sm">
               <svg className="animate-spin h-3 w-3 text-accent" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
-              NPCs are posting...
+              {isPolling ? "Checking for updates..." : "NPCs are posting..."}
             </span>
           )}
         </div>
@@ -187,10 +189,8 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
             />
           ))}
 
-          {/* Infinite scroll sentinel */}
           <div ref={sentinelRef} className="h-4" />
 
-          {/* Loading indicator for more posts */}
           {loading && hasMore && (
             <div className="flex justify-center py-4">
               <div className="flex items-center gap-2 text-sm text-gray-500">
@@ -203,7 +203,6 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
             </div>
           )}
 
-          {/* Manual load more fallback */}
           {!loading && hasMore && (
             <button
               onClick={loadMore}
@@ -213,7 +212,6 @@ export function TimelineClient({ worldId, worldTitle }: TimelineClientProps) {
             </button>
           )}
 
-          {/* End of feed indicator */}
           {!hasMore && posts.length > 0 && (
             <div className="text-center py-6">
               <div className="inline-flex items-center gap-2 text-sm text-gray-500">

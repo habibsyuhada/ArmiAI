@@ -33,7 +33,8 @@ export async function POST(req: Request) {
         personality,
         char.bio,
         world.scenario,
-        char.relationshipLevel
+        char.relationshipLevel,
+        world.language
       )
 
       const content = await generateAIResponse(
@@ -72,6 +73,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing data" }, { status: 400 })
     }
 
+    const world = await prisma.world.findUnique({ where: { id: post.worldId } })
+
     const authorName = post.authorType === "USER" ? post.user?.name : post.character?.name
     const personality = (() => {
       try { return JSON.parse(character.personality).join(", ") }
@@ -83,7 +86,8 @@ export async function POST(req: Request) {
       personality,
       authorName || "Someone",
       post.content,
-      character.relationshipLevel
+      character.relationshipLevel,
+      world?.language || "en"
     )
 
     const content = await generateAIResponse(
@@ -131,7 +135,7 @@ export async function POST(req: Request) {
       .map((p) => `"${p.content}" — ${p.authorType === "USER" ? p.user?.name : p.character?.name}`)
       .join("\n")
 
-    const prompt = buildEventPrompt(world.title, world.scenario, charList, recentSummary)
+    const prompt = buildEventPrompt(world.title, world.scenario, charList, recentSummary, world.language)
 
     const result = await generateAIResponse(
       "You generate JSON events. Output only valid JSON.",

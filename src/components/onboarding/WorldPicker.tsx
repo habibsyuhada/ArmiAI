@@ -6,6 +6,24 @@ import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { Textarea } from "@/components/ui/Textarea"
 import { Card } from "@/components/ui/Card"
+import { Select } from "@/components/ui/Select"
+
+const LANGUAGE_OPTIONS = [
+  { value: "en", label: "🇬🇧 English" },
+  { value: "id", label: "🇮🇩 Indonesia" },
+  { value: "ja", label: "🇯🇵 日本語" },
+  { value: "ko", label: "🇰🇷 한국어" },
+  { value: "zh", label: "🇨🇳 中文" },
+  { value: "es", label: "🇪🇸 Español" },
+  { value: "fr", label: "🇫🇷 Français" },
+  { value: "de", label: "🇩🇪 Deutsch" },
+  { value: "pt", label: "🇧🇷 Português" },
+  { value: "ar", label: "🇸🇦 العربية" },
+  { value: "hi", label: "🇮🇳 हिन्दी" },
+  { value: "th", label: "🇹🇭 ไทย" },
+  { value: "vi", label: "🇻🇳 Tiếng Việt" },
+  { value: "ms", label: "🇲🇾 Melayu" },
+]
 
 const PRESETS = [
   {
@@ -50,6 +68,7 @@ export function WorldPicker() {
   const [loading, setLoading] = useState(false)
   const [custom, setCustom] = useState(false)
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
+  const [language, setLanguage] = useState("en")
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -63,13 +82,14 @@ export function WorldPicker() {
 
     if (!custom && selectedPreset !== null) {
       const preset = PRESETS[selectedPreset]
-      data = { title: preset.title, scenario: preset.scenario, fandom: preset.fandom, description: preset.description }
+      data = { title: preset.title, scenario: preset.scenario, fandom: preset.fandom, description: preset.description, language }
     } else {
       data = {
         title: form.get("title") as string,
         scenario: form.get("scenario") as string,
         fandom: (form.get("fandom") as string) || "",
         description: form.get("description") as string,
+        language,
       }
     }
 
@@ -116,6 +136,13 @@ export function WorldPicker() {
           <Input label="Scenario" name="scenario" required placeholder="e.g. A post-apocalyptic wasteland" />
           <Input label="Fandom (optional)" name="fandom" placeholder="e.g. Star Wars, Marvel, etc." />
           <Textarea label="Description" name="description" required placeholder="Describe your world..." rows={3} />
+          <Select
+            label="Language"
+            name="language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            options={LANGUAGE_OPTIONS}
+          />
         </Card>
       ) : (
         <div className="grid gap-3 mb-6">
@@ -141,6 +168,16 @@ export function WorldPicker() {
           ))}
         </div>
       )}
+
+      <div className="mb-4">
+        <Select
+          label="Language"
+          name="language"
+          value={language}
+          onChange={(e) => setLanguage(e.target.value)}
+          options={LANGUAGE_OPTIONS}
+        />
+      </div>
 
       <Button type="submit" loading={loading} disabled={!custom && selectedPreset === null} className="w-full">
         Continue to Followers

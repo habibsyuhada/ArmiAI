@@ -43,6 +43,7 @@ model World {
   scenario    String
   fandom      String?
   description String
+  language    String      @default("en")
   isActive    Boolean     @default(false)
   userId      String
   user        User        @relation(fields: [userId], references: [id])

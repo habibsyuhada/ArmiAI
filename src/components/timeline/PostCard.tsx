@@ -1,6 +1,6 @@
-"use client"
+﻿"use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Card } from "@/components/ui/Card"
 import { Avatar } from "@/components/ui/Avatar"
 import { Button } from "@/components/ui/Button"
@@ -23,9 +23,49 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
   const [loadingComments, setLoadingComments] = useState(false)
   const { energy, updateEnergy } = useEnergy()
   const { addToast } = useToast()
+  const commentsFetchedRef = useRef(false)
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const fetchComments = useCallback(async () => {
+    setLoadingComments(true)
+    try {
+      const res = await fetch("/api/posts/" + post.id + "/comment")
+      const data = await res.json()
+      setComments(data.posts || [])
+    } catch (err) {
+      console.error("Failed to fetch comments:", err)
+    } finally {
+      setLoadingComments(false)
+    }
+  }, [post.id])
+
+  // Poll for new comments every 3s while comments section is open
+  useEffect(() => {
+    if (showComments && commentsFetchedRef.current) {
+      pollingRef.current = setInterval(async () => {
+        try {
+          const res = await fetch("/api/posts/" + post.id + "/comment")
+          const data = await res.json()
+          const freshComments = data.posts || []
+          setComments((prev) => {
+            if (freshComments.length !== prev.length) return freshComments
+            const prevIds = new Set(prev.map((c) => c.id))
+            const hasNew = freshComments.some((c: PostData) => !prevIds.has(c.id))
+            return hasNew ? freshComments : prev
+          })
+        } catch (_) { /* silent fail for polling */ }
+      }, 3000)
+    }
+    return () => {
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current)
+        pollingRef.current = null
+      }
+    }
+  }, [showComments, post.id])
 
   async function handleLike() {
-    await fetch(`/api/posts/${post.id}/like`, { method: "POST" })
+    await fetch("/api/posts/" + post.id + "/like", { method: "POST" })
     onLike(post.id)
   }
 
@@ -36,7 +76,7 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
       return
     }
 
-    const res = await fetch(`/api/posts/${post.id}/comment`, {
+    const res = await fetch("/api/posts/" + post.id + "/comment", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: commentText.trim() }),
@@ -55,18 +95,36 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
     if (data.energy !== undefined) {
       updateEnergy(data.energy)
     }
-    setComments((prev) => [...prev, { ...data, authorType: "USER", authorAvatar: null, worldId: post.worldId, likes: 0, parentId: post.id } as PostData])
+
+    setComments((prev) => [
+      ...prev,
+      {
+        id: data.id,
+        content: data.content,
+        authorType: "USER",
+        authorName: data.authorName,
+        authorAvatar: null,
+        userId: data.userId,
+        characterId: null,
+        worldId: post.worldId,
+        likes: 0,
+        parentId: post.id,
+        createdAt: data.createdAt,
+        likedByUser: false,
+      } as PostData,
+    ])
     setCommentText("")
+
+    // Notify parent to also reload the timeline (for reply count updates)
+    onComment(post.id, data.content)
   }
 
   async function toggleComments() {
-    setShowComments(!showComments)
-    if (!showComments && comments.length === 0) {
-      setLoadingComments(true)
-      const res = await fetch(`/api/posts/${post.id}/comment`)
-      const data = await res.json()
-      setComments(data.posts || [])
-      setLoadingComments(false)
+    const willOpen = !showComments
+    setShowComments(willOpen)
+    if (willOpen && !commentsFetchedRef.current) {
+      commentsFetchedRef.current = true
+      await fetchComments()
     }
   }
 
@@ -92,8 +150,8 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
           </div>
           <p className="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed">{post.content}</p>
           <div className="flex items-center gap-6 mt-3">
-            <button onClick={handleLike} className={`flex items-center gap-1.5 text-xs transition-all duration-200 group ${post.likedByUser ? "text-drama" : "text-gray-500 hover:text-drama"}`}>
-              <svg className={`w-4 h-4 transition-transform duration-200 ${post.likedByUser ? "scale-110" : "group-hover:scale-110"}`} fill={post.likedByUser ? "currentColor" : "none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <button onClick={handleLike} className={"flex items-center gap-1.5 text-xs transition-all duration-200 group " + (post.likedByUser ? "text-drama" : "text-gray-500 hover:text-drama")}>
+              <svg className={"w-4 h-4 transition-transform duration-200 " + (post.likedByUser ? "scale-110" : "group-hover:scale-110")} fill={post.likedByUser ? "currentColor" : "none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
               </svg>
               <span>{post.likes}</span>
@@ -102,7 +160,7 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
               <svg className="w-4 h-4 group-hover:scale-110 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
-              <span>{(post as any).replyCount || comments.length || 0}</span>
+              <span>{(post as unknown as Record<string, unknown>).replyCount as number || comments.length || 0}</span>
             </button>
             <button className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-viral transition-colors duration-200 group">
               <svg className="w-4 h-4 group-hover:scale-110 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -165,3 +223,4 @@ export function PostCard({ post, onLike, onComment }: PostCardProps) {
     </Card>
   )
 }
+

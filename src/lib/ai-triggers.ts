@@ -1,6 +1,6 @@
-import { prisma } from "./prisma"
+﻿import { prisma } from "./prisma"
 import { generateAIResponse } from "./ai"
-import { buildPostPrompt, buildNPCPostPrompt, buildCommentPrompt, buildEventPrompt } from "./prompts"
+import { buildPostPrompt, buildNPCPostPrompt, buildCommentPrompt, buildEventPrompt, getLanguageName } from "./prompts"
 
 function getPersonalityString(personality: string): string {
   try {
@@ -62,7 +62,8 @@ export async function generateNPCActivity(worldId: string) {
         char.bio,
         world.scenario,
         char.relationshipLevel,
-        recentContext
+        recentContext,
+        world.language
       )
 
       const content = await generateAIResponse(
@@ -126,7 +127,8 @@ export async function triggerAIReactions(postId: string, worldId: string) {
         personality,
         authorName || "Someone",
         post.content,
-        char.relationshipLevel
+        char.relationshipLevel,
+        world.language
       )
 
       const content = await generateAIResponse(
@@ -171,14 +173,27 @@ export async function triggerAICommentReactions(commentId: string, worldId: stri
       where: { id: comment.parentId },
       include: { character: true },
     })
-    if (!parentPost || !parentPost.characterId) return
+    if (!parentPost) return
 
-    const character = await prisma.character.findUnique({
-      where: { id: parentPost.characterId },
-    })
-    if (!character) return
+    // If the parent post is by an AI character, that character replies
+    // If the parent post is by the user, pick a random AI follower to reply
+    let character = null
+    if (parentPost.characterId) {
+      character = await prisma.character.findUnique({
+        where: { id: parentPost.characterId },
+      })
+    }
+    if (!character) {
+      // Parent is a user post — pick a random follower to reply
+      const followers = await prisma.character.findMany({
+        where: { worldId, isFollower: true },
+      })
+      if (followers.length === 0) return
+      character = followers[Math.floor(Math.random() * followers.length)]
+    }
 
-    if (Math.random() > 0.5) return
+    const world = await prisma.world.findUnique({ where: { id: worldId } })
+    if (!world) return
 
     const personality = getPersonalityString(character.personality)
     const prompt = buildCommentPrompt(
@@ -186,7 +201,8 @@ export async function triggerAICommentReactions(commentId: string, worldId: stri
       personality,
       comment.user?.name || "Someone",
       comment.content,
-      character.relationshipLevel
+      character.relationshipLevel,
+      world.language
     )
 
     const content = await generateAIResponse(
@@ -258,13 +274,14 @@ async function maybeGrowFollowers(worldId: string, currentCount: number) {
   })
   const nameSet = new Set(existingNames.map((c) => c.name))
 
-  const prompt = `World: ${world.title} — ${world.scenario}
+  const prompt = `World: ${world.title} â€” ${world.scenario}
 Existing characters: ${Array.from(nameSet).join(", ")}
 
 Generate ONE new follower character for this social media world. Output JSON:
 { "name": "...", "bio": "...", "personality": ["trait1", "trait2"] }
 
-The name must be unique and not in the existing list. Bio should be 1-2 sentences. Personality should be 2-3 traits.`
+The name must be unique and not in the existing list. Bio should be 1-2 sentences. Personality should be 2-3 traits.
+Write the bio in ${getLanguageName(world.language)}.`
 
   const result = await generateAIResponse(
     "You generate JSON character data. Output only valid JSON.",
@@ -311,10 +328,10 @@ async function maybeTriggerEvent(worldId: string) {
     .join(", ")
 
   const recentSummary = recentPosts
-    .map((p) => `"${p.content}" — ${p.authorType === "USER" ? p.user?.name : p.character?.name}`)
+    .map((p) => `"${p.content}" â€” ${p.authorType === "USER" ? p.user?.name : p.character?.name}`)
     .join("\n")
 
-  const prompt = buildEventPrompt(world.title, world.scenario, charList, recentSummary)
+  const prompt = buildEventPrompt(world.title, world.scenario, charList, recentSummary, world.language)
 
   const result = await generateAIResponse(
     "You generate JSON events. Output only valid JSON.",
@@ -383,7 +400,7 @@ export async function generateProactiveActivity(worldId: string, userId: string)
 
         const prompt = `You are ${char.name}. ${char.bio}
 Personality: ${personality}
-World: ${world.title} — ${world.scenario}
+World: ${world.title} â€” ${world.scenario}
 
 Recent posts in the timeline:
 ${recentContext}
@@ -393,6 +410,7 @@ Generate a social media post that ${char.name} would make. It should be:
 - Related to the world/scenario
 - Natural and engaging
 - Under 200 characters
+- Write the post in ${getLanguageName(world.language)}.
 
 Output ONLY the post text, nothing else.`
 
@@ -439,6 +457,7 @@ Generate a message that ${char.name} would send to ${persona.name}. It should be
 - Natural and conversational
 - Something that would start or continue a conversation
 - Under 150 characters
+- Write the message in ${getLanguageName(world.language)}.
 
 Output ONLY the message text, nothing else.`
 
@@ -474,3 +493,5 @@ Output ONLY the message text, nothing else.`
     return { actions: [] }
   }
 }
+
+

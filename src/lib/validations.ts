@@ -23,6 +23,7 @@ export const worldSchema = z.object({
   scenario: z.string().min(1, "Scenario is required").max(200),
   fandom: z.string().max(100).optional().nullable(),
   description: z.string().min(1, "Description is required").max(500),
+  language: z.string().min(2).max(5).optional().default("en"),
 })
 
 export const characterSchema = z.object({
