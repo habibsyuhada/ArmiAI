@@ -117,6 +117,23 @@ async function main() {
         { name: 'Hulk Smash PhD', bio: 'Bruce Banner\'s cousin. Smashes AND publishes papers.', personality: JSON.stringify(['Witty', 'Thoughtful', 'Bold', 'Kind']), isFollower: false },
       ],
     },
+    {
+      title: 'Shadow Monarch: Indonesia',
+      scenario: 'Indonesia, 2026. Gate muncul di seluruh kota — dari Jakarta sampai Jayapura. Monster keluar dari dungeon, dan manusia dengan "Sistem" berubah jadi Hunter. Kamu baru saja sadar sebagai Hunter, dan Sistem memilihmu. Rank E? Tidak masalah. Di dunia ini, yang terlemah bisa jadi yang terkuat.',
+      fandom: 'Original — Solo Leveling × Indonesia',
+      description: 'Dunia di mana Gate dan dungeon muncul di seluruh Indonesia. Hunter Association mengatur operasi, guild bersaing untuk clear gate, dan monster semakin kuat. Seorang Hunter rank E mendapat akses ke "Sistem" misterius yang memungkinkan leveling up tanpa batas. Shadow soldiers, job class, skill tree — semuanya ada di sini.',
+      language: 'id',
+      characters: [
+        { name: 'Bayu Pratama', bio: 'Hunter rank E dari Jakarta. Dulunya di-bully karena dianggap terlemah. Tapi sejak dapat "Sistem", hidupnya berubah total. Shadow extraction? Itu baru permulaan. Anaknya pendiam tapi kalau udah di dungeon, brutal.', personality: JSON.stringify(['Pendiam', 'Tegas', 'Strategis', 'Dedicated']), isFollower: true },
+        { name: 'Sari Wulandari', bio: 'Hunter rank A, job class Mage. Ketua guild Garuda Nusantara. Penyihir terkuat di Jawa. Tegas, adil, dan tidak kenal kompromi soal keselamatan hunter.', personality: JSON.stringify(['Tegas', 'Bijaksana', 'Karismatik', 'Protektif']), isFollower: true },
+        { name: 'Rizal "Tank" Firmansyah', bio: 'Hunter rank B, job class Tanker. Orang Padang yang badannya kayak benteng. Tugasnya jadi tameng tim di dungeon. Makannya banyak, jokenya receh, tapi loyalitasnya gak ada duanya.', personality: JSON.stringify(['Loyal', 'Kocak', 'Berani', 'Santai']), isFollower: true },
+        { name: 'Dewi Anggraeni', bio: 'Hunter rank A, job class Healer. Perawat di RS Jakarta yang juga healer terbaik di Indonesia. Healing magic-nya bisa sembuhkan luka fatal. Tapi HP-nya sendiri rapuh.', personality: JSON.stringify(['Penyayang', 'Sabar', 'Cerdas', 'Chill']), isFollower: true },
+        { name: 'Raka Assassin', bio: 'Hunter rank S, job class Assassin. Misterius, tidak pernah gagal misi. Tidak ada yang tahu identitas aslinya. Beberapa orang bilang dia bisa bergerak lebih cepat dari monster A-rank.', personality: JSON.stringify(['Misterius', 'Dingin', 'Efisien', 'Sarkas']), isFollower: true },
+        { name: 'Commander Hartanto', bio: 'Kepala Hunter Association Indonesia. Mantan S-rank yang pensiun setelah kehilangan kaki di gate rank S. Sekarang ngurusin administrasi dan misi. Tegas tapi peduli.', personality: JSON.stringify(['Tegas', 'Strategis', 'Berpengalaman', 'Bertanggung Jawab']), isFollower: true },
+        { name: 'Arya Necromancer', bio: 'Hunter rank B, job class Necromancer. Bisa summon undead. Tim-nya pada ilfeel tapi gak ada yang bisa deny usefulness-nya. Solo player yang gampang masuk party tapi susah diajak ngobrol.', personality: JSON.stringify(['Introvert', 'Jenius', 'Eksentrik', 'Dedicated']), isFollower: true },
+        { name: 'The Shadow Monarch', bio: 'Figur legendaris yang muncul di gate rank S pertama di Indonesia. Tidak ada yang tahu siapa dia. Yang jelas, semua monster langsung takut kalau dia datang. Apakah ini masa depan seseorang? Atau mimpi?', personality: JSON.stringify(['Misterius', 'Dahsyat', 'Karismatik', 'Dingin']), isFollower: false },
+      ],
+    },
   ];
 
   for (const worldData of worldsData) {
@@ -126,6 +143,7 @@ async function main() {
         scenario: worldData.scenario,
         fandom: worldData.fandom,
         description: worldData.description,
+        language: (worldData as any).language || 'en',
         isActive: worldData.title === worldsData[0].title,
         userId: user.id,
       },
@@ -158,6 +176,36 @@ async function main() {
       ];
 
       for (const post of initialPosts) {
+        if (followerChars[post.charIdx]) {
+          await prisma.post.create({
+            data: {
+              content: post.content,
+              authorType: 'AI',
+              characterId: followerChars[post.charIdx].id,
+              worldId: world.id,
+              likes: Math.floor(Math.random() * 20) + 5,
+            },
+          });
+        }
+      }
+    }
+
+    // Create initial posts for Shadow Monarch: Indonesia
+    if (worldData.title === 'Shadow Monarch: Indonesia') {
+      const chars = await prisma.character.findMany({ where: { worldId: world.id } });
+      const followerChars = chars.filter(c => c.isFollower);
+
+      const slPosts = [
+        { charIdx: 0, content: 'Baru aja clear gate E-rank di Blok M sendirian. 15 monster, 0 damage. Sistem bilang: "Level Up. Skill Unlocked: Shadow Extraction." Gila. Ini baru permulaan. 🖤⚡' },
+        { charIdx: 1, content: 'Meeting guild Garuda Nusantara hari ini. Ada gate A-rank muncul di Surabaya. Kita butuh tim 8 orang. Hunter B-rank ke atas, daftar ke DM gue. Serius only. 🦅' },
+        { charIdx: 2, content: 'Abis dungeon run 12 jam. Badan remuk tapi party selamat. Yang penting healer kita gak kenapa-napa. Kalau Dewi jatuh, kita semua tamat. Tank life emang begini. 🛡️' },
+        { charIdx: 3, content: 'Shift pagi di RS, shift malam di dungeon. Healing magic emang capek tapi worth it. Tadi ada hunter yang hampir mati, Alhamdulillah bisa diselamatin. 💚✨' },
+        { charIdx: 4, content: '[MISSION COMPLETE] Gate S-rank Surabaya — cleared. Waktu: 47 menit. Casualties: 0. Catatan: shadow soldier baru dikumpulkan. Report ke Commander sudah dikirim. 🔇' },
+        { charIdx: 5, content: 'PENGUMUMAN RESMI: Gate baru terdeteksi di Bandung, rank B. Tim investigasi sudah dikirim. Warga mohon jauhi area. Hunter yang mau bantu, hubungi kantor pusat. 📋' },
+        { charIdx: 6, content: 'Summoned 12 undead buat bantu clear gate C-rank. Tim pada jijik tapi ya gue yang carry kan? Necromancer life: dijauhi tapi dibutuhin. ☠️' },
+      ];
+
+      for (const post of slPosts) {
         if (followerChars[post.charIdx]) {
           await prisma.post.create({
             data: {
